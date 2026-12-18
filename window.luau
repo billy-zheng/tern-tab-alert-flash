@@ -1,6 +1,9 @@
--- Tab Alert Flash v0.2.0: highlights unfocused tabs with state-colored breathing animations
--- when an AI agent finishes (done -> green), waits for input (waiting -> amber), or fails (failed -> red),
--- with local kv persistence and cross-machine bidirectional sync via tern-alert-sync.
+-- Tab Alert Flash v0.3.0: Liquid-glass tab indicators for unfocused tabs:
+--   - Running (working): breathing cyan-blue liquid-glass lamp
+--   - Done: fixed emerald green liquid-glass gradient
+--   - Waiting for input/choice: fixed amber yellow liquid-glass gradient
+--   - Failed / error: fixed crimson red liquid-glass gradient
+-- Includes local kv persistence and optional cross-machine bidirectional sync via tern-alert-sync.
 
 type AlertKind = "done" | "waiting" | "failed"
 type AlertEntry = {
@@ -89,7 +92,6 @@ local function encode_dom_pane(slot: number, raw_pane: string): string
 end
 
 local function extract_host_from_text(s: string): string?
-	-- Match "... as user@HostName" first, then generic "user@HostName"
 	local m = string.match(s, "as%s+[^@%s]+@([^%s%(%)]+)")
 	if m and #m > 0 then
 		return m
@@ -112,7 +114,6 @@ local function extract_host_from_identity(ident: any, depth: number): string?
 	if t ~= "table" then
 		return nil
 	end
-	-- Direct string fields commonly carrying machine hostname or user@host
 	for _, field in ipairs({ "hostname", "host", "machine", "node", "target", "remote", "peer", "as", "user_host", "display", "summary", "text" }) do
 		local v = ident[field]
 		if type(v) == "string" and #v > 0 then
@@ -125,7 +126,6 @@ local function extract_host_from_identity(ident: any, depth: number): string?
 			end
 		end
 	end
-	-- Identity chain array (inspect from last hop backwards)
 	local n = #ident
 	if n > 0 then
 		for i = n, 1, -1 do
@@ -135,7 +135,6 @@ local function extract_host_from_identity(ident: any, depth: number): string?
 			end
 		end
 	end
-	-- Fallback: scan nested tables/strings
 	for _, v in pairs(ident) do
 		local found = extract_host_from_identity(v, depth + 1)
 		if found then
@@ -210,7 +209,6 @@ local function load_sync_config()
 		local list: { string } = {}
 		for _, u in ipairs(cfg.urls) do
 			if type(u) == "string" and (string.sub(u, 1, 7) == "http://" or string.sub(u, 1, 8) == "https://") then
-				-- Strip trailing slash
 				local clean = string.gsub(u, "/+$", "")
 				table.insert(list, clean)
 			end
@@ -353,16 +351,202 @@ local function is_in_active_tab(pane: number, cx: any): boolean
 	return active_tab ~= nil and pane_tab == active_tab
 end
 
-local function make_selector(dom_ids: { string }): string
+local TAB_BASE = ":is(nav.tn-vt button.nav-row, nav#tabbar button.tt):not(.on)"
+local WORKING_SEL = TAB_BASE .. ':is(.working, :has([data-st="working"]))'
+local WORKING_H_SEL = 'nav#tabbar button.tt:not(.on):is(.working, :has([data-st="working"]))'
+
+local function make_pane_selectors(dom_ids: { string }): (string, string)
 	local parts = {}
 	for _, id in ipairs(dom_ids) do
 		table.insert(parts, string.format('[data-pane="%s"]', id))
 	end
 	local has_list = table.concat(parts, ", ")
-	return string.format(
-		":is(nav.tn-vt button.nav-row, nav#tabbar button.tt):not(.on):has(%s)",
-		has_list
+	return string.format("%s:has(%s)", TAB_BASE, has_list),
+		string.format("nav#tabbar button.tt:not(.on):has(%s)", has_list)
+end
+
+-- Build a fixed liquid-glass gradient rule (for done / failed / waiting).
+local function build_fixed_glass_rules(
+	sel: string,
+	h_sel: string,
+	hue: string,
+	hue_hi: string,
+	hue_tail: string,
+	frost: string,
+	glass_pct: string,
+	grad_start: string,
+	grad_mid: string,
+	border_pct: string,
+	glow_pct: string
+): string
+	local specular =
+		"linear-gradient(180deg, light-dark(rgb(255 255 255 / 48%), rgb(255 255 255 / 12%)) 0%, light-dark(rgb(255 255 255 / 14%), rgb(255 255 255 / 2%)) 45%, transparent 55%, light-dark(rgb(0 0 0 / 3%), rgb(0 0 0 / 10%)) 100%)"
+	local wash = string.format(
+		"linear-gradient(102deg, color-mix(in srgb, %s %s, transparent) 0%%, color-mix(in srgb, %s %s, transparent) 44%%, color-mix(in srgb, %s 6%%, transparent) 82%%, transparent 100%%)",
+		hue_hi,
+		grad_start,
+		hue,
+		grad_mid,
+		hue_tail
 	)
+	local aura = string.format(
+		"radial-gradient(circle at 0%% 50%%, color-mix(in srgb, %s 24%%, transparent) 0%%, transparent 60%%)",
+		hue_hi
+	)
+
+	local body = string.format(
+		[[%s {
+	animation: none;
+	border-radius: 10px;
+	background-color: color-mix(in srgb, %s 7%%, transparent);
+	background-image:
+		%s,
+		%s,
+		%s;
+	backdrop-filter: glass(%s 100%%, color-mix(in srgb, %s %s, transparent));
+	box-shadow:
+		inset 0 1px 0 light-dark(rgb(255 255 255 / 66%%), rgb(255 255 255 / 18%%)),
+		inset 0 -1px 0 light-dark(rgb(255 255 255 / 22%%), rgb(255 255 255 / 5%%)),
+		inset 0 0 0 1px color-mix(in srgb, %s %s, transparent),
+		inset 14px 0 20px -10px color-mix(in srgb, %s 42%%, transparent),
+		0 2px 10px -3px color-mix(in srgb, %s %s, transparent);
+	transition:
+		background-color 0.28s var(--ease),
+		box-shadow 0.28s var(--ease),
+		backdrop-filter 0.28s var(--ease),
+		filter 0.18s var(--ease);
+}
+%s:hover {
+	background-color: color-mix(in srgb, %s 12%%, transparent);
+	filter: brightness(1.07);
+}
+%s:not(.arrive)::before {
+	content: "";
+	position: absolute;
+	left: 3px;
+	top: 5px;
+	bottom: 5px;
+	width: 3px;
+	border-radius: 999px;
+	pointer-events: none;
+	animation: none;
+	opacity: 1;
+	background: linear-gradient(180deg, %s 0%%, %s 52%%, %s 100%%);
+	box-shadow: 0 0 8px color-mix(in srgb, %s 65%%, transparent);
+}
+%s:not(.arrive)::before {
+	left: 10px;
+	right: 10px;
+	top: auto;
+	bottom: 2px;
+	width: auto;
+	height: 2.5px;
+	background: linear-gradient(90deg, %s 0%%, %s 52%%, %s 100%%);
+}]],
+		sel,
+		hue,
+		specular,
+		wash,
+		aura,
+		frost,
+		hue,
+		glass_pct,
+		hue,
+		border_pct,
+		hue_hi,
+		hue,
+		glow_pct,
+		sel,
+		hue,
+		sel,
+		hue_hi,
+		hue,
+		hue_tail,
+		hue,
+		h_sel,
+		hue_hi,
+		hue,
+		hue_tail
+	)
+	return body
+end
+
+-- Build the breathing cyan-blue liquid-glass rule for actively working agents.
+local function build_working_glass_rules(): (string, string)
+	local specular =
+		"linear-gradient(180deg, light-dark(rgb(255 255 255 / 48%), rgb(255 255 255 / 12%)) 0%, light-dark(rgb(255 255 255 / 14%), rgb(255 255 255 / 2%)) 45%, transparent 55%, light-dark(rgb(0 0 0 / 3%), rgb(0 0 0 / 10%)) 100%)"
+	local wash =
+		"linear-gradient(104deg, color-mix(in srgb, var(--a1) 24%, transparent) 0%, color-mix(in srgb, var(--accent) 14%, transparent) 44%, color-mix(in srgb, var(--a2) 5%, transparent) 82%, transparent 100%)"
+	local aura =
+		"radial-gradient(circle at 0% 50%, color-mix(in srgb, var(--a1) 22%, transparent) 0%, transparent 62%)"
+
+	local rule = string.format(
+		[[%s {
+	border-radius: 10px;
+	background-image:
+		%s,
+		%s,
+		%s;
+	animation: taf-glass-working-breathe 2.2s ease-in-out infinite;
+	transition:
+		background-color 0.28s var(--ease),
+		box-shadow 0.28s var(--ease),
+		backdrop-filter 0.28s var(--ease),
+		filter 0.18s var(--ease);
+}
+%s:hover {
+	filter: brightness(1.07);
+}
+%s:not(.arrive)::before {
+	content: "";
+	position: absolute;
+	left: 3px;
+	top: 5px;
+	bottom: 5px;
+	width: 3px;
+	border-radius: 999px;
+	pointer-events: none;
+	background: linear-gradient(180deg, var(--a1) 0%%, var(--accent) 52%%, var(--a2) 100%%);
+	animation: taf-bar-working-breathe 2.2s ease-in-out infinite;
+}
+%s:not(.arrive)::before {
+	left: 10px;
+	right: 10px;
+	top: auto;
+	bottom: 2px;
+	width: auto;
+	height: 2.5px;
+	background: linear-gradient(90deg, var(--a1) 0%%, var(--accent) 52%%, var(--a2) 100%%);
+}]],
+		WORKING_SEL,
+		specular,
+		wash,
+		aura,
+		WORKING_SEL,
+		WORKING_SEL,
+		WORKING_H_SEL
+	)
+
+	local reduced = string.format(
+		[[	%s {
+		animation: none;
+		background-color: color-mix(in srgb, var(--accent) 10%%, transparent);
+		backdrop-filter: glass(0.42 100%%, color-mix(in srgb, var(--accent) 16%%, transparent));
+		box-shadow:
+			inset 0 1px 0 light-dark(rgb(255 255 255 / 66%%), rgb(255 255 255 / 18%%)),
+			inset 0 0 0 1px color-mix(in srgb, var(--accent) 42%%, transparent),
+			inset 14px 0 20px -10px color-mix(in srgb, var(--a1) 36%%, transparent);
+	}
+	%s:not(.arrive)::before {
+		animation: none;
+		opacity: 0.9;
+		box-shadow: 0 0 8px color-mix(in srgb, var(--a1) 65%%, transparent);
+	}]],
+		WORKING_SEL,
+		WORKING_SEL
+	)
+
+	return rule, reduced
 end
 
 local function rebuild_css()
@@ -391,55 +575,84 @@ local function rebuild_css()
 		end
 	end
 
-	if #done_ids == 0 and #failed_ids == 0 and #waiting_ids == 0 then
-		tern.css("active", "")
-		return
-	end
-
 	table.sort(done_ids)
 	table.sort(failed_ids)
 	table.sort(waiting_ids)
 
-	local rules = {}
-	local reduced = {}
+	local rules: { string } = {}
 
-	-- Cascade order: done < failed < waiting (higher urgency wins on multi-pane tabs)
+	-- Cascade order (equal specificity, later wins on multi-pane tabs):
+	-- done (fixed green) < failed (fixed red) < working (breathing cyan-blue) < waiting (fixed amber)
 	if #done_ids > 0 then
-		local sel = make_selector(done_ids)
-		table.insert(rules, sel .. " {\n\tanimation: taf-breathe-done 1.6s ease-in-out infinite;\n}")
+		local sel, h_sel = make_pane_selectors(done_ids)
 		table.insert(
-			reduced,
-			"\t"
-				.. sel
-				.. " {\n\t\tanimation: none;\n\t\tbackground-color: color-mix(in srgb, var(--ok) 16%, transparent);\n\t\tbox-shadow: inset 3px 0 0 var(--ok);\n\t}"
+			rules,
+			build_fixed_glass_rules(
+				sel,
+				h_sel,
+				"var(--ok)",
+				"color-mix(in srgb, var(--ok) 74%, var(--a1))",
+				"color-mix(in srgb, var(--ok) 80%, #0d6b45)",
+				"0.42",
+				"15%",
+				"28%",
+				"14%",
+				"38%",
+				"24%"
+			)
 		)
 	end
 
 	if #failed_ids > 0 then
-		local sel = make_selector(failed_ids)
-		table.insert(rules, sel .. " {\n\tanimation: taf-breathe-failed 1.1s ease-in-out infinite;\n}")
+		local sel, h_sel = make_pane_selectors(failed_ids)
 		table.insert(
-			reduced,
-			"\t"
-				.. sel
-				.. " {\n\t\tanimation: none;\n\t\tbackground-color: color-mix(in srgb, var(--bad) 20%, transparent);\n\t\tbox-shadow: inset 3px 0 0 var(--bad);\n\t}"
+			rules,
+			build_fixed_glass_rules(
+				sel,
+				h_sel,
+				"var(--bad)",
+				"color-mix(in srgb, var(--bad) 78%, #ff9ea6)",
+				"color-mix(in srgb, var(--bad) 82%, #8c1726)",
+				"0.46",
+				"18%",
+				"32%",
+				"16%",
+				"44%",
+				"28%"
+			)
 		)
 	end
 
-	if #waiting_ids > 0 then
-		local sel = make_selector(waiting_ids)
-		table.insert(rules, sel .. " {\n\tanimation: taf-breathe-waiting 1.1s ease-in-out infinite;\n}")
-		table.insert(
-			reduced,
-			"\t"
-				.. sel
-				.. " {\n\t\tanimation: none;\n\t\tbackground-color: color-mix(in srgb, var(--warn) 20%, transparent);\n\t\tbox-shadow: inset 3px 0 0 var(--warn);\n\t}"
-		)
+	local working_rule, working_reduced = build_working_glass_rules()
+	table.insert(rules, working_rule)
+
+	local waiting_parts = { '[data-st="waiting"]' }
+	for _, id in ipairs(waiting_ids) do
+		table.insert(waiting_parts, string.format('[data-pane="%s"]', id))
 	end
+	local waiting_has = table.concat(waiting_parts, ", ")
+	local waiting_sel = string.format("%s:has(%s)", TAB_BASE, waiting_has)
+	local waiting_h_sel = string.format("nav#tabbar button.tt:not(.on):has(%s)", waiting_has)
+	table.insert(
+		rules,
+		build_fixed_glass_rules(
+			waiting_sel,
+			waiting_h_sel,
+			"var(--warn)",
+			"color-mix(in srgb, var(--warn) 76%, #fff1a8)",
+			"color-mix(in srgb, var(--warn) 82%, var(--ink-pen))",
+			"0.46",
+			"18%",
+			"32%",
+			"17%",
+			"46%",
+			"28%"
+		)
+	)
 
 	local css = table.concat(rules, "\n")
 		.. "\n@media (prefers-reduced-motion: reduce) {\n"
-		.. table.concat(reduced, "\n")
+		.. working_reduced
 		.. "\n}\n"
 
 	tern.css("active", css)
@@ -570,7 +783,6 @@ start_poll = function()
 			if data.entries ~= nil and pending_posts == 0 then
 				apply_remote_snapshot(data.rev, data.entries, cx)
 			elseif cx then
-				-- Refresh host/alive maps periodically so newly reconnected hosts render immediately
 				refresh_host_maps(cx)
 				rebuild_css()
 			end
@@ -589,8 +801,6 @@ local function set_pane_unread(pane: number, kind: AlertKind?, cx: any?, op_over
 	end
 
 	if kind ~= nil and cx ~= nil and is_in_active_tab(pane, cx) then
-		-- Mark seen locally without pushing clear yet (protects unattended screens;
-		-- will clear globally if user actively switches away from this tab).
 		seen_active[key] = true
 		return
 	end
@@ -663,14 +873,13 @@ local function seed(cx: any, allow_retry: boolean)
 		start_poll()
 	end
 
-	-- Log resolved host mapping once for diagnostics (no secrets)
 	if allow_retry then
 		local hlist = {}
 		for _, h in ipairs(cx.hosts:list()) do
 			local slot = host_to_slot[canonical_host_key(h)]
 			table.insert(hlist, string.format("%s(id=%s,kind=%s,state=%s)->%s[slot=%s]", tostring(h.name), tostring(h.id), tostring(h.kind), tostring(h.state), canonical_host_key(h), tostring(slot)))
 		end
-		tern.log.info("tab-alert-flash v0.2.0 hosts: " .. table.concat(hlist, "; ") .. " | sync=" .. tostring(is_sync_configured()))
+		tern.log.info("tab-alert-flash v0.3.0 hosts: " .. table.concat(hlist, "; ") .. " | sync=" .. tostring(is_sync_configured()))
 
 		for _, h in ipairs(cx.hosts:list()) do
 			if h.kind == "remote" and (h.state == "connecting" or h.state == "reconnecting") then
@@ -756,7 +965,6 @@ tern.on("focus", function(ev, cx)
 		table.insert(clear_ops, { op = "clear", host = host, pane = raw })
 	end
 
-	-- 1. Clear the newly focused pane and all panes in its tab
 	local host, raw, fkey = resolve_pane_parts(ev.pane, cx)
 	if host and raw and fkey and (unread[fkey] ~= nil or seen_active[fkey]) then
 		queue_clear(host, raw)
@@ -769,8 +977,6 @@ tern.on("focus", function(ev, cx)
 		end
 	end
 
-	-- 2. If a pane in the previously active tab finished while the user was watching it
-	--    and they now actively switched away, clear it globally so it does not ghost-flash.
 	for k, parts in pairs(prev_active) do
 		if seen_active[k] and not last_active_keys[k] then
 			queue_clear(parts.host, parts.pane)
@@ -795,7 +1001,6 @@ tern.on("tab_closed", function(_ev, cx)
 	local close_ops: { any } = {}
 	local changed = false
 	for k, entry in pairs(unread) do
-		-- Only prune panes belonging to hosts that are currently connected
 		if host_to_slot[entry.host] ~= nil and not alive_keys[k] then
 			unread[k] = nil
 			seen_active[k] = nil
@@ -819,7 +1024,7 @@ end)
 
 tern.command({
 	id = "clear",
-	title = "Clear all flashing tabs",
+	title = "Clear all tab alerts",
 	icon = "bell",
 	run = function()
 		unread = {}
@@ -832,12 +1037,12 @@ tern.command({
 
 tern.command({
 	id = "toggle",
-	title = "Toggle tab alert flashing",
+	title = "Toggle tab alert highlights",
 	icon = "bell",
 	run = function(cx)
 		enabled = not enabled
 		rebuild_css()
-		cx:toast("info", if enabled then "Tab alert flashing: ON" else "Tab alert flashing: OFF")
+		cx:toast("info", if enabled then "Tab alert highlights: ON" else "Tab alert highlights: OFF")
 	end,
 })
 

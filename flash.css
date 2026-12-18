@@ -1,36 +1,41 @@
-/* Breathing tab alert animations for unfocused tabs (vertical & horizontal).
- * Dynamic per-pane rules are injected by window.luau via tern.css("active", ...).
+/* Tab Alert Flash v0.3.0 — Liquid Glass keyframes & smooth transitions.
+ * - Working agents: breathing cyan-blue liquid-glass lamp.
+ * - Finished states: fixed liquid-glass gradient pills (green=done, amber=waiting, red=failed).
+ * Dynamic per-state rules are injected by window.luau via tern.css("active", ...).
  */
 
-@keyframes taf-breathe-done {
+@keyframes taf-glass-working-breathe {
 	0%, 100% {
-		background-color: color-mix(in srgb, var(--ok) 6%, transparent);
-		box-shadow: inset 3px 0 0 color-mix(in srgb, var(--ok) 35%, transparent);
+		background-color: color-mix(in srgb, var(--accent) 4%, transparent);
+		backdrop-filter: glass(0.26 72%, color-mix(in srgb, var(--accent) 8%, transparent));
+		box-shadow:
+			inset 0 1px 0 light-dark(rgb(255 255 255 / 50%), rgb(255 255 255 / 12%)),
+			inset 0 -1px 0 light-dark(rgb(255 255 255 / 18%), rgb(255 255 255 / 4%)),
+			inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent),
+			inset 12px 0 18px -10px color-mix(in srgb, var(--a1) 20%, transparent),
+			0 2px 8px -3px color-mix(in srgb, var(--accent) 14%, transparent);
 	}
 	50% {
-		background-color: color-mix(in srgb, var(--ok) 24%, transparent);
-		box-shadow: inset 3px 0 0 var(--ok);
+		background-color: color-mix(in srgb, var(--accent) 16%, transparent);
+		backdrop-filter: glass(0.56 100%, color-mix(in srgb, var(--accent) 24%, transparent));
+		box-shadow:
+			inset 0 1px 0 light-dark(rgb(255 255 255 / 78%), rgb(255 255 255 / 26%)),
+			inset 0 -1px 0 light-dark(rgb(255 255 255 / 32%), rgb(255 255 255 / 8%)),
+			inset 0 0 0 1px color-mix(in srgb, var(--a1) 60%, transparent),
+			inset 18px 0 24px -10px color-mix(in srgb, var(--a1) 52%, transparent),
+			0 3px 14px -3px color-mix(in srgb, var(--accent) 42%, transparent);
 	}
 }
 
-@keyframes taf-breathe-waiting {
+@keyframes taf-bar-working-breathe {
 	0%, 100% {
-		background-color: color-mix(in srgb, var(--warn) 8%, transparent);
-		box-shadow: inset 3px 0 0 color-mix(in srgb, var(--warn) 40%, transparent);
+		opacity: 0.42;
+		box-shadow: 0 0 4px color-mix(in srgb, var(--a1) 35%, transparent);
 	}
 	50% {
-		background-color: color-mix(in srgb, var(--warn) 28%, transparent);
-		box-shadow: inset 3px 0 0 var(--warn);
-	}
-}
-
-@keyframes taf-breathe-failed {
-	0%, 100% {
-		background-color: color-mix(in srgb, var(--bad) 8%, transparent);
-		box-shadow: inset 3px 0 0 color-mix(in srgb, var(--bad) 40%, transparent);
-	}
-	50% {
-		background-color: color-mix(in srgb, var(--bad) 28%, transparent);
-		box-shadow: inset 3px 0 0 var(--bad);
+		opacity: 1;
+		box-shadow:
+			0 0 10px color-mix(in srgb, var(--a1) 85%, transparent),
+			0 0 4px color-mix(in srgb, var(--accent) 90%, transparent);
 	}
 }
