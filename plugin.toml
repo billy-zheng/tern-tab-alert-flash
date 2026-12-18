@@ -1,0 +1,8 @@
+schema = 1
+id = "tab-alert-flash"
+name = "Tab Alert Flash"
+version = "0.2.0"
+description = "Flashes unfocused tabs with state-colored breathing highlights when an AI agent finishes, needs input, or fails, with cross-machine bidirectional sync."
+icon = "bell"
+window = "window.luau"
+styles = ["flash.css"]

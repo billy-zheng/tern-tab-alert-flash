@@ -1,0 +1,36 @@
+/* Breathing tab alert animations for unfocused tabs (vertical & horizontal).
+ * Dynamic per-pane rules are injected by window.luau via tern.css("active", ...).
+ */
+
+@keyframes taf-breathe-done {
+	0%, 100% {
+		background-color: color-mix(in srgb, var(--ok) 6%, transparent);
+		box-shadow: inset 3px 0 0 color-mix(in srgb, var(--ok) 35%, transparent);
+	}
+	50% {
+		background-color: color-mix(in srgb, var(--ok) 24%, transparent);
+		box-shadow: inset 3px 0 0 var(--ok);
+	}
+}
+
+@keyframes taf-breathe-waiting {
+	0%, 100% {
+		background-color: color-mix(in srgb, var(--warn) 8%, transparent);
+		box-shadow: inset 3px 0 0 color-mix(in srgb, var(--warn) 40%, transparent);
+	}
+	50% {
+		background-color: color-mix(in srgb, var(--warn) 28%, transparent);
+		box-shadow: inset 3px 0 0 var(--warn);
+	}
+}
+
+@keyframes taf-breathe-failed {
+	0%, 100% {
+		background-color: color-mix(in srgb, var(--bad) 8%, transparent);
+		box-shadow: inset 3px 0 0 color-mix(in srgb, var(--bad) 40%, transparent);
+	}
+	50% {
+		background-color: color-mix(in srgb, var(--bad) 28%, transparent);
+		box-shadow: inset 3px 0 0 var(--bad);
+	}
+}
