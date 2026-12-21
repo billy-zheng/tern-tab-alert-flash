@@ -1,6 +1,6 @@
--- Tab Alert Flash v0.4.0:
---   - Active tab (.on): high-contrast solid inverted capsule (light & dark adaptive)
---   - Running (working): understated breathing cyan-blue mist + focused left light bar
+-- Tab Alert Flash v0.4.1:
+--   - Active tab (.on): elevated Liquid Glass focus lens (theme-harmonious polarity, luminous rim & neutral anchor pill)
+--   - Running (working): understated breathing mist + focused left light bar
 --   - Done: fixed emerald green liquid-glass gradient
 --   - Waiting for input/choice: fixed amber yellow liquid-glass gradient
 --   - Failed / error: fixed crimson red liquid-glass gradient
@@ -353,76 +353,113 @@ local function is_in_active_tab(pane: number, cx: any): boolean
 end
 
 local ACTIVE_SEL = ":is(nav.tn-vt button.nav-row.on, nav#tabbar button.tt.on)"
+local ACTIVE_H_SEL = "nav#tabbar button.tt.on"
 local TAB_BASE = ":is(nav.tn-vt button.nav-row, nav#tabbar button.tt):not(.on)"
 local WORKING_SEL = TAB_BASE .. ':is(.working, :has([data-st="working"]))'
 local WORKING_H_SEL = 'nav#tabbar button.tt:not(.on):is(.working, :has([data-st="working"]))'
 
--- High-contrast solid inverted capsule for the currently focused tab (.on).
--- Overrides --t1/--t2/--t3 locally so Tern's native .working text shimmer and
--- descendant labels/icons stay crisp on the inverted fill in both light and dark modes.
+-- Elevated Liquid Glass focus lens for the currently active tab (.on).
+-- Preserves native light/dark theme polarity while lifting the active tab clearly
+-- above idle and background-status tabs via frosted glass, crisp specular rim,
+-- subtle elevation shadow, bold title, and a clean neutral anchor bar.
 local function build_active_tab_rules(): string
 	return string.format(
 		[[%s {
-	--t1: light-dark(#ffffff, #111620);
-	--t2: light-dark(rgb(255 255 255 / 80%%), rgb(17 22 32 / 74%%));
-	--t3: light-dark(rgb(255 255 255 / 64%%), rgb(17 22 32 / 58%%));
-	--tt-ink-on: light-dark(#ffffff, #111620);
-	--row-cur: light-dark(#1a202c, #f3f6fb);
 	border-radius: 10px;
 	color: var(--t1);
-	background-color: light-dark(#1a202c, #f3f6fb);
-	background-image: linear-gradient(
-		180deg,
-		light-dark(rgb(255 255 255 / 11%%), rgb(255 255 255 / 100%%)) 0%%,
-		light-dark(rgb(255 255 255 / 0%%), rgb(228 235 246 / 100%%)) 100%%
+	background-color: light-dark(
+		rgb(255 255 255 / 86%%),
+		color-mix(in srgb, var(--t1) 13%%, transparent)
+	);
+	background-image:
+		linear-gradient(
+			180deg,
+			light-dark(rgb(255 255 255 / 92%%), rgb(255 255 255 / 14%%)) 0%%,
+			light-dark(rgb(255 255 255 / 38%%), rgb(255 255 255 / 3%%)) 48%%,
+			transparent 56%%,
+			light-dark(rgb(15 23 42 / 3%%), rgb(0 0 0 / 12%%)) 100%%
+		),
+		linear-gradient(
+			102deg,
+			light-dark(
+				color-mix(in srgb, var(--accent) 7%%, transparent),
+				color-mix(in srgb, var(--t1) 6%%, transparent)
+			) 0%%,
+			transparent 65%%
+		);
+	backdrop-filter: glass(
+		0.58 100%%,
+		light-dark(
+			rgb(255 255 255 / 50%%),
+			color-mix(in srgb, var(--t1) 8%%, transparent)
+		)
 	);
 	box-shadow:
-		inset 0 1px 0 light-dark(rgb(255 255 255 / 22%%), rgb(255 255 255 / 95%%)),
-		inset 0 -1px 0 light-dark(rgb(0 0 0 / 32%%), rgb(15 23 42 / 14%%)),
-		inset 0 0 0 1px light-dark(rgb(255 255 255 / 14%%), rgb(255 255 255 / 72%%)),
-		0 4px 14px -3px light-dark(rgb(15 23 42 / 36%%), rgb(0 0 0 / 52%%)),
-		0 1px 3px light-dark(rgb(15 23 42 / 22%%), rgb(0 0 0 / 32%%));
+		inset 0 1px 0 light-dark(rgb(255 255 255 / 95%%), rgb(255 255 255 / 32%%)),
+		inset 0 -1px 0 light-dark(rgb(15 23 42 / 6%%), rgb(0 0 0 / 24%%)),
+		inset 0 0 0 1.25px light-dark(
+			color-mix(in srgb, var(--accent) 38%%, rgb(15 23 42 / 14%%)),
+			rgb(255 255 255 / 30%%)
+		),
+		0 2px 10px -2px light-dark(rgb(15 23 42 / 14%%), rgb(0 0 0 / 44%%)),
+		0 1px 2px light-dark(rgb(15 23 42 / 8%%), rgb(0 0 0 / 26%%));
 	transition:
 		background-color 0.2s var(--ease),
 		box-shadow 0.2s var(--ease),
-		color 0.15s var(--ease);
+		backdrop-filter 0.2s var(--ease);
 }
 %s:hover {
-	color: var(--t1);
-	background-color: light-dark(#222a3a, #ffffff);
+	background-color: light-dark(
+		rgb(255 255 255 / 92%%),
+		color-mix(in srgb, var(--t1) 17%%, transparent)
+	);
 	box-shadow:
-		inset 0 1px 0 light-dark(rgb(255 255 255 / 26%%), rgb(255 255 255 / 100%%)),
-		inset 0 -1px 0 light-dark(rgb(0 0 0 / 32%%), rgb(15 23 42 / 14%%)),
-		inset 0 0 0 1px light-dark(rgb(255 255 255 / 18%%), rgb(255 255 255 / 85%%)),
-		0 5px 16px -3px light-dark(rgb(15 23 42 / 40%%), rgb(0 0 0 / 56%%)),
-		0 1px 3px light-dark(rgb(15 23 42 / 24%%), rgb(0 0 0 / 34%%));
+		inset 0 1px 0 light-dark(rgb(255 255 255 / 100%%), rgb(255 255 255 / 40%%)),
+		inset 0 -1px 0 light-dark(rgb(15 23 42 / 7%%), rgb(0 0 0 / 24%%)),
+		inset 0 0 0 1.25px light-dark(
+			color-mix(in srgb, var(--accent) 48%%, rgb(15 23 42 / 16%%)),
+			rgb(255 255 255 / 40%%)
+		),
+		0 3px 12px -2px light-dark(rgb(15 23 42 / 16%%), rgb(0 0 0 / 48%%)),
+		0 1px 2px light-dark(rgb(15 23 42 / 10%%), rgb(0 0 0 / 28%%));
+}
+%s:not(.arrive)::before {
+	content: "";
+	position: absolute;
+	left: 3px;
+	top: 5px;
+	bottom: 5px;
+	width: 3px;
+	border-radius: 999px;
+	pointer-events: none;
+	opacity: 1;
+	background: light-dark(
+		color-mix(in srgb, var(--t1) 78%%, var(--accent)),
+		rgb(255 255 255 / 90%%)
+	);
+	box-shadow: 0 0 6px light-dark(
+		color-mix(in srgb, var(--accent) 32%%, transparent),
+		rgb(255 255 255 / 42%%)
+	);
+}
+%s:not(.arrive)::before {
+	left: 10px;
+	right: 10px;
+	top: auto;
+	bottom: 2px;
+	width: auto;
+	height: 2.5px;
 }
 %s :is(.lbl, .nm) {
 	font-weight: 600;
 }
 %s:not(.working) :is(.lbl, .nm) {
 	color: var(--t1);
-}
-%s :is(.meta, .keys, .hint, .sub, .tn-lim, .tn-tx) {
-	color: var(--t2);
-}
-%s .kbd.tn-num {
-	color: var(--t1);
-	background-color: light-dark(rgb(255 255 255 / 16%%), rgb(17 22 32 / 10%%));
-}
-%s .tn-tc {
-	box-shadow: 0 0 0 1.5px light-dark(rgb(255 255 255 / 35%%), rgb(17 22 32 / 18%%));
-}
-%s .tn-tx:hover {
-	color: var(--t1);
-	background-color: light-dark(rgb(255 255 255 / 18%%), rgb(17 22 32 / 12%%));
 }]],
 		ACTIVE_SEL,
 		ACTIVE_SEL,
 		ACTIVE_SEL,
-		ACTIVE_SEL,
-		ACTIVE_SEL,
-		ACTIVE_SEL,
+		ACTIVE_H_SEL,
 		ACTIVE_SEL,
 		ACTIVE_SEL
 	)
@@ -956,7 +993,7 @@ local function seed(cx: any, allow_retry: boolean)
 			local slot = host_to_slot[canonical_host_key(h)]
 			table.insert(hlist, string.format("%s(id=%s,kind=%s,state=%s)->%s[slot=%s]", tostring(h.name), tostring(h.id), tostring(h.kind), tostring(h.state), canonical_host_key(h), tostring(slot)))
 		end
-		tern.log.info("tab-alert-flash v0.4.0 hosts: " .. table.concat(hlist, "; ") .. " | sync=" .. tostring(is_sync_configured()))
+		tern.log.info("tab-alert-flash v0.4.1 hosts: " .. table.concat(hlist, "; ") .. " | sync=" .. tostring(is_sync_configured()))
 
 		for _, h in ipairs(cx.hosts:list()) do
 			if h.kind == "remote" and (h.state == "connecting" or h.state == "reconnecting") then

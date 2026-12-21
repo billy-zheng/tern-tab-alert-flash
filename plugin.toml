@@ -1,8 +1,8 @@
 schema = 1
 id = "tab-alert-flash"
 name = "Tab Alert Flash"
-version = "0.4.0"
-description = "High-contrast active tab capsule paired with subtle breathing working lamps and fixed liquid-glass state colors (green=done, amber=waiting, red=failed), with cross-machine sync."
+version = "0.4.1"
+description = "Elevated Liquid Glass active tab lens paired with subtle breathing working lamps and fixed liquid-glass state colors (green=done, amber=waiting, red=failed), with cross-machine sync."
 icon = "bell"
 window = "window.luau"
 styles = ["flash.css"]
